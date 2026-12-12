@@ -1,0 +1,6 @@
+{
+  "name": "Tra cứu mã số thuế doanh nghiệp | Đại Lý Alu",
+  "description": "Tra cứu doanh nghiệp theo mã số thuế, sao chép thông tin, quản lý danh sách khách hàng và lập báo giá PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
