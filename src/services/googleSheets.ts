@@ -141,7 +141,7 @@ export async function fetchCustomersFromSheet(
     accessToken,
     preferredSheetTitle
   );
-  const range = `${metadata.sheetTitle}!A1:G1000`;
+  const range = `${metadata.sheetTitle}!A:G`;
 
   interface RawValues {
     values?: string[][];

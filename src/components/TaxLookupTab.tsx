@@ -39,7 +39,7 @@ export type SaveCustomerResult =
   | { status: 'appended_sheet'; rowNumber: number; sheetTitle: string }
   | { status: 'updated_sheet'; rowNumber: number; sheetTitle: string }
   | { status: 'duplicate_blocked'; existingCustomer: SavedCustomer }
-  | { status: 'local_only'; customer: SavedCustomer; reason: 'needs_auth' | 'needs_sheet' }
+  | { status: 'requires_connection'; reason: 'needs_auth' | 'needs_sheet' }
   | { status: 'error'; message: string };
 
 interface TaxLookupTabProps {
@@ -138,13 +138,14 @@ export function TaxLookupTab({
 
   const filteredCustomers = useMemo(() => {
     const q = listFilter.trim().toLowerCase();
-    const base = customers.slice(0, 10);
-    if (!q) return base;
+    if (!q) return customers;
     return customers.filter(
       (c) =>
         c.taxCode.toLowerCase().includes(q) ||
         c.companyName.toLowerCase().includes(q) ||
         c.address.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
         c.addedBy.toLowerCase().includes(q)
     );
   }, [customers, listFilter]);
@@ -217,7 +218,7 @@ export function TaxLookupTab({
         phone: existingInData.phone,
         email: existingInData.email,
         status: existingInData.status || 'NNT đang hoạt động',
-        source: 'Mẫu sẵn',
+        source: 'Google Sheet',
       });
       setStatusBanner({
         kind: 'warning',
@@ -342,13 +343,13 @@ export function TaxLookupTab({
         kind: 'warning',
         text: `Không thể thêm mới: MST ${result.existingCustomer.taxCode} đã có trong dữ liệu tại dòng #${result.existingCustomer.rowNumber}, do ${result.existingCustomer.addedBy || 'chưa rõ'} đang quản lý.`,
       });
-    } else if (result.status === 'local_only') {
+    } else if (result.status === 'requires_connection') {
       setStatusBanner({
-        kind: 'info',
+        kind: 'warning',
         text:
           result.reason === 'needs_auth'
-            ? `Đã lưu "${result.customer.companyName}" vào bộ nhớ trình duyệt. Đăng nhập bằng Google để ghi thẳng vào Google Sheet.`
-            : `Đã lưu "${result.customer.companyName}" vào bộ nhớ trình duyệt. Dán link hoặc tạo Google Sheet mới để lưu thẳng lên bảng tính.`,
+            ? `Vui lòng đăng nhập Google để lưu "${payload.companyName}" trực tiếp vào Google Sheet.`
+            : `Vui lòng dán link hoặc tạo Google Sheet mới để lưu "${payload.companyName}".`,
         action: result.reason,
       });
     } else {
@@ -921,14 +922,16 @@ export function TaxLookupTab({
 
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-wide text-[#556877]">Danh sách dùng chung</p>
+            <p className="text-xs font-semibold tracking-wide text-[#556877]">Dữ liệu trực tiếp</p>
             <h2 id="recent-heading" className="mt-1 text-xl font-semibold text-[#16232E]">
-              10 doanh nghiệp gần nhất
+              Doanh nghiệp đã lưu trong Google Sheet ({customers.length})
             </h2>
             <p className="mt-1 text-sm text-[#556877]">
               {isSheetConnected
-                ? `Đang hiển thị dữ liệu trực tiếp từ tab "${sheetMeta?.sheetTitle || 'Khách hàng'}" trên Google Sheet.`
-                : 'Đang hiển thị dữ liệu mẫu/cục bộ — kết nối Google Sheet ở trên để đồng bộ hai chiều.'}
+                ? `Đang hiển thị toàn bộ ${customers.length} doanh nghiệp thực tế từ tab "${sheetMeta?.sheetTitle || 'Khách hàng'}" trên Google Sheet.`
+                : needsAuth
+                  ? 'Đăng nhập tài khoản Google ở trên để tải và hiển thị danh sách doanh nghiệp thực tế từ Google Sheet.'
+                  : 'Dán link Google Sheet có sẵn hoặc tạo Sheet mới ở trên để hiển thị dữ liệu thực tế.'}
             </p>
           </div>
 
@@ -1155,29 +1158,69 @@ export function TaxLookupTab({
               {listFilter.trim()
                 ? 'Không tìm thấy doanh nghiệp phù hợp với từ khóa lọc.'
                 : isSyncingSheet
-                  ? 'Đang tải dữ liệu từ Google Sheet…'
-                  : 'Chưa có doanh nghiệp nào được lưu trong danh sách.'}
+                  ? 'Đang tải dữ liệu thực tế từ Google Sheet…'
+                  : needsAuth
+                    ? 'Chưa kết nối tài khoản Google.'
+                    : !sheetUrl
+                      ? 'Chưa liên kết bảng tính Google Sheet.'
+                      : 'Google Sheet hiện chưa có doanh nghiệp nào.'}
             </p>
             <p className="mt-1 text-xs text-[#556877]">
-              Hãy nhập mã số thuế ở phía trên hoặc chọn một mã mẫu để tra cứu và lưu mới.
+              {listFilter.trim()
+                ? 'Thử xóa bộ lọc hoặc nhập lại mã số thuế / tên công ty.'
+                : needsAuth
+                  ? 'Đăng nhập Google để hiển thị toàn bộ doanh nghiệp thực tế đã lưu trong Google Sheet của bạn.'
+                  : !sheetUrl
+                    ? 'Dán đường dẫn Google Sheet có sẵn hoặc tạo một bảng tính mới để bắt đầu đồng bộ.'
+                    : 'Hãy nhập mã số thuế ở phía trên để tra cứu và lưu vào Google Sheet.'}
             </p>
-            {listFilter.trim() ? (
-              <button
-                type="button"
-                onClick={() => setListFilter('')}
-                className="mt-4 inline-flex h-10 items-center rounded-lg border border-[#DCE6EA] bg-white px-4 text-sm font-medium text-[#16232E] hover:bg-[#EFF5F7]"
-              >
-                Xóa bộ lọc
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => inputRef.current?.focus()}
-                className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#0F8C7D] px-4 text-sm font-medium text-white hover:bg-[#0C7568]"
-              >
-                Tra cứu mã số thuế đầu tiên
-              </button>
-            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              {listFilter.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => setListFilter('')}
+                  className="inline-flex h-10 items-center rounded-lg border border-[#DCE6EA] bg-white px-4 text-sm font-medium text-[#16232E] hover:bg-[#EFF5F7]"
+                >
+                  Xóa bộ lọc
+                </button>
+              ) : needsAuth ? (
+                <GoogleSignInButton
+                  onClick={() => void onGoogleLogin()}
+                  disabled={isLoggingIn}
+                />
+              ) : !sheetUrl ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isSyncingSheet}
+                    onClick={() => void handleCreateSheetClick()}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0F8C7D] px-4 text-sm font-medium text-white hover:bg-[#0C7568]"
+                  >
+                    <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Tạo Google Sheet mới</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheetInput('');
+                      setIsEditingSheet(true);
+                    }}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#DCE6EA] bg-white px-4 text-sm font-medium text-[#16232E] hover:bg-[#EFF5F7]"
+                  >
+                    <Link2 className="h-4 w-4 text-[#0F8C7D]" aria-hidden="true" />
+                    <span>Dán link Sheet có sẵn</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.focus()}
+                  className="inline-flex h-10 items-center rounded-lg bg-[#0F8C7D] px-4 text-sm font-medium text-white hover:bg-[#0C7568]"
+                >
+                  Tra cứu mã số thuế đầu tiên
+                </button>
+              )}
+            </div>
           </div>
         )}
 

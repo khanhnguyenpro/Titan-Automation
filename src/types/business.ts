@@ -1,4 +1,4 @@
-export type LookupSource = 'VietQR' | 'Nhập tay' | 'Mẫu sẵn';
+export type LookupSource = 'VietQR' | 'Nhập tay' | 'Google Sheet';
 
 export interface BusinessRecord {
   taxCode: string;

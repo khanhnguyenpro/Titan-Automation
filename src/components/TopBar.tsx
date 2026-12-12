@@ -28,7 +28,7 @@ export function TopBar({
           onClick={() => onSelectTab('lookup')}
           className="text-left text-lg font-bold tracking-tight text-[#16232E] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0F8C7D]"
         >
-          Đại Lý Alu
+          Titan Team
         </button>
 
         {/* Zone 2: Clean Single-Line Text Navigation */}

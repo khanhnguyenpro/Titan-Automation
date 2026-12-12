@@ -19,13 +19,12 @@ import {
   type SheetMetadata,
 } from './services/googleSheets';
 import {
+  clearCachedCustomers,
   getDailyQuoteSequence,
   incrementDailyQuoteSequence,
   loadGoogleSheetTab,
   loadGoogleSheetUrl,
-  loadSavedCustomers,
   loadSellerProfile,
-  saveCustomersToStorage,
   saveGoogleSheetTab,
   saveGoogleSheetUrl,
   saveSellerProfile,
@@ -45,7 +44,10 @@ export default function App() {
   const printSheetRef = useRef<HTMLElement | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('lookup');
-  const [customers, setCustomers] = useState<SavedCustomer[]>(() => loadSavedCustomers());
+  const [customers, setCustomers] = useState<SavedCustomer[]>(() => {
+    clearCachedCustomers();
+    return [];
+  });
   const [seller, setSeller] = useState<SellerProfile>(() => loadSellerProfile());
 
   // Google Auth & Google Sheets state (token kept strictly in memory)
@@ -67,21 +69,20 @@ export default function App() {
 
   const [quoteDraft, setQuoteDraft] = useState<QuotationDraft>(() => {
     const todayIso = formatIsoToday();
-    const initialCustomerName = 'TẬP ĐOÀN CÔNG NGHIỆP - VIỄN THÔNG QUÂN ĐỘI';
     const seq = getDailyQuoteSequence(formatIsoToYyMmDd(todayIso));
     return {
-      quoteNumber: buildQuotationCode(initialCustomerName, todayIso, seq),
+      quoteNumber: buildQuotationCode('', todayIso, seq),
       quoteDate: todayIso,
       validDays: 15,
-      vatRate: 8,
+      vatRate: 10,
       notes:
         'Giá đã bao gồm chi phí vận chuyển nội thành. Thời gian giao hàng 1–3 ngày làm việc sau khi xác nhận đơn.',
       customerId: null,
-      customerName: initialCustomerName,
-      customerTaxCode: '0100109106',
-      customerAddress: 'Số 5, Phố Nguyễn Hữu An, Phường Cầu Giấy, TP Hà Nội',
-      customerPhone: '024 6255 6789',
-      customerEmail: 'lienhe@viettel.com.vn',
+      customerName: '',
+      customerTaxCode: '',
+      customerAddress: '',
+      customerPhone: '',
+      customerEmail: '',
       items: [
         {
           id: 'init-1',
@@ -192,7 +193,7 @@ export default function App() {
     setAccessToken(null);
     setNeedsAuth(true);
     setSheetMeta(null);
-    setCustomers(loadSavedCustomers());
+    setCustomers([]);
   }
 
   async function handleCreateNewGoogleSheet(): Promise<string | null> {
@@ -235,7 +236,7 @@ export default function App() {
       setSheetMeta(null);
       setSelectedSheetTab('');
       saveGoogleSheetTab('');
-      setCustomers(loadSavedCustomers());
+      setCustomers([]);
       return;
     }
     const tabToUse = nextTab ?? '';
@@ -244,33 +245,6 @@ export default function App() {
     if (accessToken) {
       void syncFromGoogleSheet(nextUrl, accessToken, tabToUse);
     }
-  }
-
-  function saveCustomerLocally(input: Omit<SavedCustomer, 'id' | 'rowNumber'>): SavedCustomer {
-    const existingIdx = customers.findIndex((c) => c.taxCode === input.taxCode);
-    const maxRow = customers.reduce((m, c) => Math.max(m, c.rowNumber), 100);
-
-    let savedRecord: SavedCustomer;
-    let nextList: SavedCustomer[];
-
-    if (existingIdx >= 0) {
-      savedRecord = {
-        ...customers[existingIdx],
-        ...input,
-      };
-      nextList = [savedRecord, ...customers.filter((_, i) => i !== existingIdx)];
-    } else {
-      savedRecord = {
-        ...input,
-        id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        rowNumber: maxRow + 1,
-      };
-      nextList = [savedRecord, ...customers];
-    }
-
-    setCustomers(nextList);
-    saveCustomersToStorage(nextList);
-    return savedRecord;
   }
 
   async function checkTaxCodeInSheet(taxCode: string): Promise<SavedCustomer | null> {
@@ -305,7 +279,7 @@ export default function App() {
       }
     }
 
-    return customers.find((c) => isSameTaxCode(c.taxCode, taxCode)) ?? null;
+    return null;
   }
 
   async function handleSaveCustomer(
@@ -313,17 +287,8 @@ export default function App() {
     options?: { overwriteRowNumber?: number }
   ): Promise<SaveCustomerResult> {
     if (!accessToken || !sheetUrl) {
-      const existingLocal = customers.find((c) => isSameTaxCode(c.taxCode, input.taxCode));
-      if (existingLocal && !options?.overwriteRowNumber) {
-        return {
-          status: 'duplicate_blocked',
-          existingCustomer: existingLocal,
-        };
-      }
-      const localSaved = saveCustomerLocally(input);
       return {
-        status: 'local_only',
-        customer: localSaved,
+        status: 'requires_connection',
         reason: !accessToken ? 'needs_auth' : 'needs_sheet',
       };
     }
@@ -443,11 +408,7 @@ export default function App() {
       }
     }
 
-    setCustomers((prev) => {
-      const next = prev.filter((c) => c.id !== customer.id);
-      saveCustomersToStorage(next);
-      return next;
-    });
+    setCustomers((prev) => prev.filter((c) => c.id !== customer.id));
     return true;
   }
 
@@ -455,7 +416,7 @@ export default function App() {
     if (accessToken && sheetUrl) {
       await syncFromGoogleSheet();
     } else {
-      setCustomers(loadSavedCustomers());
+      setCustomers([]);
     }
   }
 

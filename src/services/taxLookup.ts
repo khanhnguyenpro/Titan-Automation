@@ -25,57 +25,6 @@ export const DEFAULT_SELLER_PROFILE: SellerProfile = {
   logoDataUrl: DEFAULT_SELLER_LOGO,
 };
 
-const SEED_CUSTOMERS: SavedCustomer[] = [
-  {
-    id: 'seed-1',
-    rowNumber: 104,
-    dateAdded: '10/12/2026',
-    addedBy: 'kinhdoanh@dailyalu.vn',
-    taxCode: '0100109106',
-    companyName: 'TẬP ĐOÀN CÔNG NGHIỆP - VIỄN THÔNG QUÂN ĐỘI',
-    address: 'Số 5, Phố Nguyễn Hữu An, Phường Cầu Giấy, TP Hà Nội',
-    phone: '024 6255 6789',
-    email: 'lienhe@viettel.com.vn',
-    status: 'NNT đang hoạt động',
-  },
-  {
-    id: 'seed-2',
-    rowNumber: 103,
-    dateAdded: '09/12/2026',
-    addedBy: 'kinhdoanh@dailyalu.vn',
-    taxCode: '0101243150',
-    companyName: 'CÔNG TY CỔ PHẦN FPT',
-    address: 'Số 10 phố Phạm Văn Bạch, Phường Dịch Vọng, Quận Cầu Giấy, TP Hà Nội',
-    phone: '024 7300 7300',
-    email: 'info@fpt.com',
-    status: 'NNT đang hoạt động',
-  },
-  {
-    id: 'seed-3',
-    rowNumber: 102,
-    dateAdded: '08/12/2026',
-    addedBy: 'ketoan@dailyalu.vn',
-    taxCode: '0300588569',
-    companyName: 'CÔNG TY CỔ PHẦN SỮA VIỆT NAM',
-    address: 'Số 10, đường Tân Trào, Phường Tân Phú, Quận 7, TP Hồ Chí Minh',
-    phone: '028 5415 5555',
-    email: 'vinamilk@vinamilk.com.vn',
-    status: 'NNT đang hoạt động',
-  },
-  {
-    id: 'seed-4',
-    rowNumber: 101,
-    dateAdded: '07/12/2026',
-    addedBy: 'kinhdoanh@dailyalu.vn',
-    taxCode: '0303217354',
-    companyName: 'CÔNG TY CỔ PHẦN THẾ GIỚI DI ĐỘNG',
-    address: '128 Trần Quang Khải, Phường Tân Định, Quận 1, TP Hồ Chí Minh',
-    phone: '028 3812 5960',
-    email: 'cskh@thegioididong.com',
-    status: 'NNT đang hoạt động',
-  },
-];
-
 interface VietQrBusinessResponse {
   code?: string;
   desc?: string;
@@ -151,26 +100,11 @@ export async function lookupBusinessByTaxCode(taxCode: string): Promise<{
   }
 }
 
-export function loadSavedCustomers(): SavedCustomer[] {
+export function clearCachedCustomers(): void {
   try {
-    const raw = window.localStorage.getItem(CUSTOMERS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(CUSTOMERS_STORAGE_KEY, JSON.stringify(SEED_CUSTOMERS));
-      return SEED_CUSTOMERS;
-    }
-    const parsed = JSON.parse(raw) as SavedCustomer[];
-    return Array.isArray(parsed) ? parsed : SEED_CUSTOMERS;
+    window.localStorage.removeItem(CUSTOMERS_STORAGE_KEY);
   } catch {
-    return SEED_CUSTOMERS;
-  }
-}
-
-export function saveCustomersToStorage(customers: SavedCustomer[]): boolean {
-  try {
-    window.localStorage.setItem(CUSTOMERS_STORAGE_KEY, JSON.stringify(customers));
-    return true;
-  } catch {
-    return false;
+    // Ignore storage errors
   }
 }
 
